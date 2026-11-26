@@ -64,13 +64,16 @@ ime apply
 | Control+F4 | 方案菜单，候选每页九项 |
 | Escape | 有候选时选第二项，空闲时切换中英文 |
 | Control+p / Control+n | 组合输入时上下选词 |
-| `;`（空闲时） | 直接输入分号 |
+| `;` | 有第二候选时选第二项，空闲时直接输入分号 |
+| `o` | 首选「哦」，次选全角分号 |
 | oa / ok / oc | 感叹号、成对圆括号、重复上屏 |
 | og / ouj | 日期、时间 |
 | ouok 加拆分码 | 上游拼字，例如 ouokhguu 输入“丁” |
 | ouei / oujf | 二简次选开关、简繁切换 |
 | 反引号 / 等号 | 小鹤反查、上游计算器 |
 
-默认英文、英文标点。保留 o 快符的编码优先级，同时启用新版三码填空、二简次选与一简词。没有精确候选的普通三码，从四码主词表生成末键提示。基础词表位于 flypy/，生成时处理重码。新增本地规则可编辑 profile/flypy.custom.yaml。
+默认英文、英文标点。生成方案时，基础词表的 o 码只保留 `o`、`ou*`、`oo*` 和四键 `of??`。四键 `of??` 同时生成 `of` 和对应三码下的菜单，选中后进入该四键码的候选列表。项目的标点偏好保存在 [profile/flypy.o-symbols.dict.yaml](profile/flypy.o-symbols.dict.yaml)。
+
+默认启用新版三码填空、二简次选与一简词。没有精确候选的普通三码，从四码主词表生成末键提示。基础词表位于 flypy/。新增本地规则可编辑 profile/flypy.custom.yaml。
 
 Openfly Lua 移植自 amorphobia/openfly，保留 [MIT 许可证](lua/LICENSE.openfly)。o 快符表源于 Openfly v9.9m 本地变体，保留署名与[随附许可文本](profile/by-nc.md)。

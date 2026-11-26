@@ -4,7 +4,7 @@
 #
 # Credit: 何海峰 <flypy@qq.com>
 # 快符号
-# 缺失：
+# 原版按键备注：
 # of 重复上屏，在 schema 里使用 history_translator 设置
 # on End 键
 # ou 撤销
@@ -16,10 +16,14 @@ sort: by_weight
 use_preset_vocabulary: false
 ...
 ：	om
-；	of
+；	o
 ！	oa
 《》	ob
+【】	ob
+〖〗	ob
+〔〕	ob
 “”	oy
+‘’	oy
 、	oh
 ，	od
 （）	ok
@@ -28,7 +32,15 @@ use_preset_vocabulary: false
 ：“	oq
 ……	os
 ——	op
+⸺	op
 ？	ow
 →	ox
+・	oz
 ·	oz
+「」	ol
+『』	ol
+〔〕	ol
+　`<中文空格>	on
+／	o/
+–	oe
 

@@ -62,8 +62,9 @@ local function processor(key, env)
   restore_saved_options(key, env)
   local context = env.engine.context
   if key:release() or key:alt() then return common.kNoop end
+  local semicolon = key.keycode == 59 and not (key:ctrl() or key:shift() or key:super())
   local sys = common.detect_os()
-  local index = common.select_index(env, key)
+  local index = semicolon and 1 or common.select_index(env, key)
   if index < 0 then return common.kNoop end
   if command[sys][context.input] ~= nil then
     local cmd = command[sys][context.input][index + 1]
@@ -100,6 +101,10 @@ local function processor(key, env)
   local page_start = math.floor(seg.selected_index / page_size) * page_size
   local cand = seg:get_candidate_at(page_start + index)
   if cand == nil then return common.kNoop end
+  if semicolon then
+    env.engine:process_key(KeyEvent("2"))
+    return common.kAccepted
+  end
   if cand.type:sub(1, 1) ~= "$" then return common.kNoop end
   local new_input = string.match(cand.type, "%$(%w+)")
   if new_input == nil or new_input == "" then return common.kNoop end

@@ -22,7 +22,7 @@ patch:
   speller/alphabet: "abcdefghijklmnopqrstuvwxyz;'/"
   speller/initials: "abcdefghijklmnopqrstuvwxyz"
   speller/finals: "'/"
-  speller/auto_select_pattern: "^o[^u]$|^(?!ou(?:ei|jf)$)\\w{4}$"
+  speller/auto_select_pattern: "^o[^fou]$|^(?!ou(?:ei|jf)$)\\w{4}$"
   history/input: oc
   ok_mode/prefix: "ouok"
   recognizer/patterns/ok_mode: "^ouok[a-z']*$"

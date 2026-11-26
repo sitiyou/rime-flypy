@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from personal import load_rules, table_rows
+from personal import compile_entry, load_rules, table_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -24,12 +24,30 @@ def write_table(out, name, entries, sort="original"):
     (out / f"{name}.dict.yaml").write_text(header + "".join(line + "\n" for line in entries))
 
 
+def filter_base_o_codes(path):
+    header, body = path.read_text().split("\n...", 1)
+    kept = []
+    for line in body.splitlines(keepends=True):
+        fields = line.rstrip("\n").split("\t", 2)
+        if len(fields) >= 2:
+            code = fields[1]
+            if code.startswith("o") and not (
+                code == "o" or code.startswith(("ou", "oo"))
+                or (code.startswith("of") and len(code) == 4)
+            ):
+                continue
+        kept.append(line)
+    path.write_text(header + "\n..." + "".join(kept))
+
+
 def generate(out, personal):
     for schema in ("flypy", "flypydz", "flypyok"):
         for suffix in ("schema.yaml", "dict.yaml"):
             name = f"{schema}.{suffix}"
             shutil.copyfile(ROOT / name, out / name)
     shutil.copytree(ROOT / "flypy", out / "flypy", ignore=shutil.ignore_patterns("flypy.user*.yaml"))
+    for path in (out / "flypy").glob("*.dict.yaml"):
+        filter_base_o_codes(path)
     shutil.copytree(ROOT / "lua", out / "lua")
     for src in PROFILE.glob("*.yaml"):
         shutil.copyfile(src, out / src.name)
@@ -37,41 +55,51 @@ def generate(out, personal):
     dictionary = yaml.safe_load((ROOT / "flypy.dict.yaml").read_text())
     tables = dictionary["import_tables"]
     tables.insert(tables.index("flypy/flypy.secondary"), "flypy/flypy.secondary.short.code")
-    tables[:0] = ["flypy.personal.top", "flypy.o-symbols"]
+    tables.insert(0, "flypy.personal.top")
+    # Put the project's fullwidth semicolon after the primary candidate for o.
+    tables.insert(tables.index("flypy/flypy.primary") + 1, "flypy.o-symbols")
     tables.append("flypy.personal")
     rules = load_rules(personal)
     for suffix, entries in table_rows(rules).items():
         write_table(out, "flypy." + suffix, entries, sort="by_weight")
 
-    # Offer a fourth-key hint only when no active exact-code table owns the prefix.
-    symbols = (out / "flypy.o-symbols.dict.yaml").read_text().split("\n...", 1)[1]
-    reserved = {line.split("\t")[1] for line in symbols.splitlines() if "\t" in line}
-    reserved.add("oc")
     occupied = set()
     hints = {}
+    of_entries = {}
     for name in tables:
         path = out / f"{name}.dict.yaml"
-        header, source = path.read_text().split("\n...", 1)
-        # The original o-prefix shortcuts auto-commit when they have one candidate.
-        if name.startswith("flypy/"):
-            kept = []
-            for line in source.splitlines(keepends=True):
-                fields = line.rstrip("\n").split("\t")
-                if len(fields) >= 2 and fields[1] in reserved:
-                    continue
-                kept.append(line)
-            source = "".join(kept)
-            path.write_text(header + "\n..." + source)
+        source = path.read_text().split("\n...", 1)[1]
+        is_base_table = name.startswith("flypy/")
+        comments_enabled = True
         for line in source.splitlines():
+            if comments_enabled and line.startswith("#"):
+                comments_enabled = line != "# no comment"
+                continue
             fields = line.split("\t")
-            if line.startswith("#") or len(fields) < 2:
+            if len(fields) < 2:
                 continue
             word, code = fields[:2]
             occupied.add(code)
+            if is_base_table and len(code) == 4 and code.startswith("of") and code.isascii() and code.isalnum():
+                of_entries.setdefault(code, {})[word] = None
             if name == "flypy/flypy.primary" and len(code) == 4 and code.isalpha():
                 hints.setdefault(code[:3], (word, code[3]))
-    write_table(out, "flypy.hints", [f"{word}`{key}\t{prefix}"
-                for prefix, (word, key) in sorted(hints.items()) if prefix not in occupied and not prefix.startswith("o")])
+
+    menu_rows = []
+    for target, words in sorted(of_entries.items()):
+        preview = " ".join(list(words)[:3]).replace("`", "｀")
+        for code in ("of", target[:3]):
+            entry = {"target": target, "label": f"{target} {preview}", "code": code}
+            menu_rows.append(compile_entry(entry, "words"))
+    write_table(out, "flypy.of-menu", menu_rows)
+    tables.append("flypy.of-menu")
+
+    # Offer a fourth-key hint only when no active exact-code table owns the prefix.
+    hint_rows = []
+    for prefix, (word, key) in sorted(hints.items()):
+        if prefix not in occupied and not prefix.startswith("o"):
+            hint_rows.append(f"{word}`{key}\t{prefix}")
+    write_table(out, "flypy.hints", hint_rows)
     tables.append("flypy.hints")
     (out / "flypy.dict.yaml").write_text(yaml.safe_dump(dictionary, allow_unicode=True, sort_keys=False))
 
