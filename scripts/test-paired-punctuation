@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Exercise the built fcitx5-rime plugin on a private D-Bus with an empty profile.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+plugin=$(realpath -e "${1:?Pass the path to the built librime.so}")
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+unset DISPLAY WAYLAND_DISPLAY
+export XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp"
+export FCITX_ADDON_DIRS="$(dirname "$plugin"):$(pkg-config --variable=libdir Fcitx5Core)/fcitx5"
+make install-user install-frontend
+cat > "$XDG_CONFIG_HOME/fcitx5/profile" <<'PROFILE'
+[Groups/0]
+Name=default
+Default Layout=us
+DefaultIM=rime
+[Groups/0/Items/0]
+Name=keyboard-us
+[Groups/0/Items/1]
+Name=rime
+[GroupOrder]
+0=default
+PROFILE
+
+dbus-run-session -- python3 - "$plugin" <<'PY'
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+import dbus
+import yaml
+
+bus = dbus.SessionBus()
+service = "org.fcitx.Fcitx5"
+
+def interface(path, name):
+    return dbus.Interface(bus.get_object(service, path), "org.fcitx.Fcitx." + name + "1")
+
+def wait_for_schema():
+    deadline = time.monotonic() + 15
+    while rime.GetCurrentSchema() != "flypy":
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Flypy did not load")
+        time.sleep(.05)
+
+def press(key, states=0):
+    events, handled = ic.ProcessKeyEventBatch(key, 0, states, False, 0)
+    ic.ProcessKeyEventBatch(key, 0, states, True, 0)
+    return bool(handled), [str(v) if t == 0 else tuple(v) for t, v in events if t in (0, 2)]
+
+def check(keys, text=None, move=False):
+    actual = []
+    for ch in keys:
+        handled, events = press(ord(ch))
+        assert handled, keys
+        actual.extend(events)
+    expected = [text] if text else []
+    if move:
+        expected.append((0xff51, 0, False))  # Left
+    assert actual == expected, (keys, actual, expected)
+
+def reload_pairs(pairs):
+    root = Path(os.environ["XDG_DATA_HOME"]) / "fcitx5/rime"
+    custom = root / "flypy.custom.yaml"
+    settings = yaml.safe_load(custom.read_text())
+    if pairs is None:
+        del settings["patch"]["paired_punctuations"]
+    else:
+        settings["patch"]["paired_punctuations"] = pairs
+    custom.write_text(yaml.safe_dump(settings, allow_unicode=True))
+    # Force a rebuild even when two edits share a timestamp.
+    (root / "build/flypy.schema.yaml").unlink()
+    subprocess.run(["rime_deployer", "--build", root, "/usr/share/rime-data", root / "build"], check=True)
+    controller.ReloadAddonConfig("rime")
+    wait_for_schema()
+    rime.SetAsciiMode(False)
+
+with subprocess.Popen(["fcitx5", "--disable", "all", "--enable", "keyboard,dbus,dbusfrontend,rime"]) as server:
+    try:
+        deadline = time.monotonic() + 5
+        while not bus.name_has_owner(service):
+            if server.poll() is not None or time.monotonic() >= deadline:
+                raise RuntimeError("fcitx5 failed to start")
+            time.sleep(.05)
+        im = interface("/org/freedesktop/portal/inputmethod", "InputMethod")
+        path, _ = im.CreateInputContext([("program", "pairtest")])
+        ic = interface(path, "InputContext")
+        ic.FocusIn()
+        controller = interface("/controller", "Controller")
+        controller.SetCurrentIM("rime")
+        controller.Activate()
+        rime = interface("/rime", "Rime")
+        wait_for_schema()
+        assert sys.argv[1] in Path(f"/proc/{server.pid}/maps").read_text()
+        assert rime.IsAsciiMode()
+        assert press(ord("("), 1) == (False, [])
+        rime.SetAsciiMode(False)
+        assert press(ord("."), 4) == (False, [])  # Ctrl+period must stay unbound.
+        for ch in ".,'[]":
+            assert press(ord(ch)) == (False, []), ch
+        for ch in '()"<>{}':
+            assert press(ord(ch), 1) == (False, []), ch
+        for keys, text in [("ok", "（）"), ("oy1", "“”"), ("oy2", "‘’"), ("oy3", "〝〟"),
+                           ("ob1", "《》"), ("ob2", "【】"), ("ob3", "〖〗"),
+                           ("ob4", "〔〕"), ("ol1", "「」"), ("ol2", "『』")]:
+            check(keys, text, True)
+        check("a=- ", "啊")
+        check("od", "，")
+        check("oj", "。")
+        check("oq", "：“")
+        check("os", "……")
+        reload_pairs(["……"])
+        check("ok", "（）")
+        check("os", "……", True)
+        reload_pairs([])
+        check("os", "……")
+        reload_pairs(None)
+        check("ok", "（）")
+        assert press(ord("("), 1) == (False, [])
+    finally:
+        if server.poll() is None:
+            subprocess.run(["fcitx5-remote", "-e"], check=True)
+PY

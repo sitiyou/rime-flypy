@@ -11,6 +11,17 @@ patch:
     - {name: flypy_enable_2nd_short, reset: 1}
     - {name: _flypy_hack_candidate, reset: 1}
     - {name: flypy_short_code_notify, reset: 1, states: [关闭提醒, 简码提醒]}
+  paired_punctuations:
+    - "（）"
+    - "《》"
+    - "【】"
+    - "〖〗"
+    - "〔〕"
+    - "“”"
+    - "‘’"
+    - "〝〟"
+    - "「」"
+    - "『』"
   menu/page_size: 9
   style:
     horizontal: false

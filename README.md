@@ -26,6 +26,21 @@ make install-user USER_RIME_DIR=/tmp/flypy-test PROFILE_DIR=/tmp/empty-profile
 make verify-official SOURCE_DIR=/path/to/official/rime
 ```
 
+## 成对标点
+
+[小鹤方案](profile/flypy.custom.yaml) 的 `patch/paired_punctuations` 列出需要将光标置于中间的符号。每项是两个 Unicode 字符，例如 `"（）"`。本地 fcitx5-rime 分支按当前方案精确匹配整段上屏文本，只移动光标。缺少列表或列表为空时，光标留在末尾。
+
+首次使用需要安装支持此配置的 fcitx5-rime 并重启 fcitx5。之后编辑列表并执行 `make deploy` 即可生效。若要新增快符，还需在 [快符词典](profile/flypy.o-symbols.dict.yaml) 中添加完整符号和编码。
+
+- 默认英文输入。切换到中文输入后，直接按标点键仍输出英文半角标点。中文标点只用 `o` 开头的快符输入，例如 `od` 输入「，」，`oj` 输入「。」。选用 `ok`、`oy`、`ob`、`ol` 的成对符号时，光标会移到中间。
+- 支持指定上屏光标位置的客户端直接定位，其他客户端会收到一次左方向键。应用若忽略该按键，光标会留在符号后面。
+
+在 Linux 上可用以下命令测试本地构建。脚本使用独立的 D-Bus 会话和临时用户目录，需要 dbus-python、fcitx5 的 D-Bus 前端与 Rime 插件元数据。
+
+```sh
+scripts/test-paired-punctuation ~/repo/fcitx5-rime/build/bin/librime.so
+```
+
 ## 个人词库
 
 编辑 `~/.config/rime-flypy/personal.yaml`（遵循 XDG_CONFIG_HOME）。普通词和菜单放在 `words`，置顶词放在 `top`，屏蔽项放在 `delete`。按列表顺序写入码表，按需加整数 `weight`。菜单用 `code` 表示触发码、`label` 表示候选文字、`target` 表示选中后跳往的编码。
