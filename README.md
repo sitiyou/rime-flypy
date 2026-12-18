@@ -76,4 +76,8 @@ ime apply
 
 默认启用新版三码填空、二简次选与一简词。没有精确候选的普通三码，从四码主词表生成末键提示。基础词表位于 flypy/。新增本地规则可编辑 profile/flypy.custom.yaml。
 
+简码提醒默认开启，可在 `Control+F4` 的方案菜单中切换。生成器根据启用的词表和个人规则生成 `flypy.short-codes.tsv`。上屏时，省下至少一次击键才通过桌面 `notify-send` 提醒。空格、数字选词和翻页计入击键数，自动上屏不加确认键。例如输入 `favd` 上屏「发」后会提示 `f + 空格`。
+
+连续上屏的 2–4 个汉字也会一起查表。例如分别选中「可」和「以」后，会提示 `k + 2`。跨次上屏只在同一 Rime 上下文内短暂保留，超过约 3 秒或遇到标点、退格等传给应用的按键时清空。
+
 Openfly Lua 移植自 amorphobia/openfly，保留 [MIT 许可证](lua/LICENSE.openfly)。o 快符表源于 Openfly v9.9m 本地变体，保留署名与[随附许可文本](profile/by-nc.md)。

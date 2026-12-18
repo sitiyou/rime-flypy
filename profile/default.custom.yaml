@@ -2,6 +2,8 @@ patch:
   schema_list:
     - schema: flypy
   switcher/hotkeys: [Control+F4]
+  switcher/fold_options: false
+  switcher/save_options/+: [flypy_short_code_notify]
   menu/page_size: 9
   ascii_composer/switch_key:
     Caps_Lock: commit_code

@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 
 from personal import compile_entry, load_rules, table_rows
+from short_codes import TABLE_CODE, write_short_codes
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -65,6 +66,7 @@ def generate(out, personal):
 
     occupied = set()
     hints = {}
+    entries_by_code = {}
     of_entries = {}
     for name in tables:
         path = out / f"{name}.dict.yaml"
@@ -80,6 +82,8 @@ def generate(out, personal):
                 continue
             word, code = fields[:2]
             occupied.add(code)
+            if word and TABLE_CODE.fullmatch(code):
+                entries_by_code.setdefault(code, {})[word] = None
             if is_base_table and len(code) == 4 and code.startswith("of") and code.isascii() and code.isalnum():
                 of_entries.setdefault(code, {})[word] = None
             if name == "flypy/flypy.primary" and len(code) == 4 and code.isalpha():
@@ -90,7 +94,10 @@ def generate(out, personal):
         preview = " ".join(list(words)[:3]).replace("`", "｀")
         for code in ("of", target[:3]):
             entry = {"target": target, "label": f"{target} {preview}", "code": code}
-            menu_rows.append(compile_entry(entry, "words"))
+            row = compile_entry(entry, "words")
+            menu_rows.append(row)
+            word = row.split("\t", 1)[0]
+            entries_by_code.setdefault(code, {})[word] = None
     write_table(out, "flypy.of-menu", menu_rows)
     tables.append("flypy.of-menu")
 
@@ -98,10 +105,14 @@ def generate(out, personal):
     hint_rows = []
     for prefix, (word, key) in sorted(hints.items()):
         if prefix not in occupied and not prefix.startswith("o"):
-            hint_rows.append(f"{word}`{key}\t{prefix}")
+            entry = f"{word}`{key}"
+            hint_rows.append(f"{entry}\t{prefix}")
+            entries_by_code[prefix] = {entry: None}
     write_table(out, "flypy.hints", hint_rows)
     tables.append("flypy.hints")
     (out / "flypy.dict.yaml").write_text(yaml.safe_dump(dictionary, allow_unicode=True, sort_keys=False))
+    patch = yaml.safe_load((out / "flypy.custom.yaml").read_text())["patch"]
+    write_short_codes(out, entries_by_code, patch)
 
 
 def compile_profile(out, shared):
